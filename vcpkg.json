@@ -1,0 +1,14 @@
+{
+  "dependencies": [
+    {
+      "name": "imgui",
+      "features": [
+        "docking-experimental",
+        "sdl3-binding",
+        "sdl3-renderer-binding"
+      ]
+    },
+    "sdl3",
+    "libjpeg-turbo"
+  ]
+}
