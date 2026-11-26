@@ -13,6 +13,8 @@
 #include "Host/Host.h"
 #include "Client/Client.h"
 
+#include "Utils/Log.h"
+
 /* We will use this renderer to draw into this window every frame. */
 static SDL_Window* window = NULL;
 static SDL_Renderer* renderer = NULL;
@@ -24,9 +26,16 @@ ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 {
+    // Teste do log
+    Concord::Log::Init();
+    CD_CORE_INFO("CONCORD INITIALIZED");
+
     // Teste do host client e core na inicizliacao:
-    Host::HostFunction();
+    CD_HOST_ERROR("HOST TEST...");
+	Host::HostFunction();
+    CD_CLIENT_WARN("CLIENT TEST...");
     Client::ClientFunction();
+    CD_CORE_TRACE("CORE TEST...");
     Core::CoreFunction();
 
     SDL_SetAppMetadata("Example Renderer Clear", "1.0", "com.example.renderer-clear");
