@@ -119,10 +119,12 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         CD_HOST_INFO("INICIALIZANDO TRANSMISSÃO...");
     }
     ImGui::SeparatorText("CLIENT");
-    char ip[256] = Client::GetHostAddress();
+    char ipBuffer[256];
+    strncpy_s(ipBuffer, sizeof(ipBuffer), Client::GetHostAddress().c_str(), _TRUNCATE);
 
-    if (ImGui::InputText("IP Address", ip, sizeof(ip))) {
-        Client::SetHostAddress(ip);
+    if (ImGui::InputText("IP Address", ipBuffer, sizeof(ipBuffer))) {
+        /// TODO / BUG Verificar se o ip é válido antes de setar (aí ele só reseta)
+        Client::SetHostAddress(std::string(ipBuffer));
     }
     if (ImGui::Button("WATCH TRANSMISSION")) {
         CD_CLIENT_INFO("PEGANDO TRANSMISSÃO...");
