@@ -28,7 +28,7 @@ void Host::StartSocket() {
 
 	// seta o socket pro bglh de so
 	bool broadcast = true;
-	setsockopt(hostSocket, SOL_SOCKET, SO_BROADCAST, (char*)&broadcast, sizeof(broadcast));
+	//setsockopt(hostSocket, SOL_SOCKET, SO_BROADCAST, (char*)&broadcast, sizeof(broadcast));
 
 	// send test data
 	unsigned short Port = 27015;
@@ -37,7 +37,9 @@ void Host::StartSocket() {
 
 	RecvAddr.sin_family = AF_INET;
 	RecvAddr.sin_port = htons(Port);
-	RecvAddr.sin_addr.s_addr = inet_pton(AF_INET, "26.156.39.61", nullptr);
+	void* addrBuff = new UINT(0);
+	inet_pton(AF_INET, "26.156.39.61", addrBuff);
+	RecvAddr.sin_addr.s_addr = (UINT)addrBuff;
 
 	// send datagram to the reciever
 	CD_HOST_TRACE("Enviando datagrama...");

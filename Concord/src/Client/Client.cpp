@@ -5,6 +5,7 @@
 std::string Client::hostAddress = "127.0.0.1";
 SOCKET Client::clientSocket = INVALID_SOCKET;
 WSAData Client::wsaData = { 0 };
+sockaddr_in Client::RecvAddr;
 bool Client::socketOpen = false;
 
 void Client::ClientFunction() {
@@ -22,25 +23,14 @@ void Client::StartSocket() {
 	clientSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 	if (clientSocket == INVALID_SOCKET) { std::cerr << "Socket function failed!" << std::endl; return; }
 	std::cout << "SOCKET FUNCTION SUCCEEDED!!" << std::endl;
+
+	// bindar na porta
+	unsigned short Port = 27015;
+	RecvAddr.sin_family = AF_INET;
+	RecvAddr.sin_port = htons(Port);
+	bind(clientSocket, (SOCKADDR*)&RecvAddr, sizeof(RecvAddr));
+
 	socketOpen = true;
-
-	// receive datagram from host
-	char RecvBuf[1024];
-	int BufLen = 1024;
-
-	struct sockaddr_in SenderAddr;
-	int SenderAddrSize = sizeof(SenderAddr);
-
-	CD_HOST_TRACE("Recebendo datagrama...");
-	iResult = recvfrom(clientSocket, RecvBuf, BufLen, 0, (SOCKADDR*)&SenderAddr, &SenderAddrSize);
-	if (iResult == SOCKET_ERROR) {
-		CD_HOST_ERROR("recvfrom Failed with error: " + std::to_string(WSAGetLastError()));
-		//CloseSocket();
-		return;
-	}
-
-	CD_HOST_INFO("recvfrom SUCCESS!!");
-	socketOpen = false;
 }
 
 void Client::CloseSocket() {

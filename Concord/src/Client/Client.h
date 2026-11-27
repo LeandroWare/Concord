@@ -17,5 +17,6 @@ public:
 	static std::string hostAddress;
 	static SOCKET clientSocket;
 	static WSADATA wsaData;
+	static sockaddr_in RecvAddr;
 	static bool socketOpen;
 };
