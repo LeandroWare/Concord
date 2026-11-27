@@ -7,7 +7,7 @@ public:
 	static void ClientFunction();
 	static void StartSocket(unsigned short port);
 	static void CloseSocket();
-	static void TryGetPackage();
+	static char& TryGetPackage();
 
 	static inline bool GetSocketOpen() { return socketOpen; }
 

@@ -39,10 +39,10 @@ void Client::CloseSocket() {
 	socketOpen = false;
 }
 
-void Client::TryGetPackage() {
+char& Client::TryGetPackage() {
 	// receive datagram from host
-	char RecvBuf[10024];
-	int BufLen = 10024;
+	char RecvBuf[1024];
+	int BufLen = 1024;
 
 	struct sockaddr_in SenderAddr;
 	int SenderAddrSize = sizeof(SenderAddr);
@@ -52,9 +52,10 @@ void Client::TryGetPackage() {
 	if (iResult == SOCKET_ERROR) {
 		CD_HOST_ERROR("recvfrom Failed with error: " + std::to_string(WSAGetLastError()));
 		//CloseSocket();
-		return;
+	}else {
+		return *RecvBuf;
+		CD_HOST_INFO("recvfrom SUCCESS!!");
+		//socketOpen = false;
 	}
 
-	CD_HOST_INFO("recvfrom SUCCESS!!");
-	//socketOpen = false;
 }

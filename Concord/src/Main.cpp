@@ -226,7 +226,8 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         Client::StartSocket(27015);
     }
     if (Client::GetSocketOpen()) {
-        Client::TryGetPackage();
+        char& recvBuf = Client::TryGetPackage();
+
 	    if (ImGui::Button("STOP WATCHING")) {
             Client::CloseSocket();
 	    }

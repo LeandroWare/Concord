@@ -46,14 +46,19 @@ void Host::SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned lon
 	inet_pton(AF_INET, "26.156.39.61", &addrBuff);
 	RecvAddr.sin_addr.s_addr = addrBuff;
 
-	// send datagram to the reciever
-	CD_HOST_TRACE("Enviando datagrama...");
-	int iResult = sendto(hostSocket, (const char*)jpegBuf, jpegSize, 0, (SOCKADDR*)&RecvAddr, sizeof(RecvAddr));
-	if (iResult == SOCKET_ERROR) {
-		CD_HOST_ERROR("sendto Failer with error: " + std::to_string(WSAGetLastError()));
-		//CloseSocket();
-		return;
-	}
+	int fors = jpegSize / 1024;
+	for (int i = 0; i < fors; i++) {
+		memcpy(&SendBuf, &jpegBuf[1024 * i], 1024);
 
-	CD_HOST_INFO("sendto SUCCESS!!");
+		// send datagram to the reciever
+		CD_HOST_TRACE("Enviando datagrama...");
+		int iResult = sendto(hostSocket, SendBuf, BufLen, 0, (SOCKADDR*)&RecvAddr, sizeof(RecvAddr));
+		if (iResult == SOCKET_ERROR) {
+			CD_HOST_ERROR("sendto Failer with error: " + std::to_string(WSAGetLastError()));
+			//CloseSocket();
+			return;
+		}
+
+		CD_HOST_INFO("sendto SUCCESS!!");
+	}
 }
