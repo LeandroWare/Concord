@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+#include <WinSock2.h>
+
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -25,7 +27,6 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     // Teste do log
     Concord::Log::Init();
     CD_CORE_INFO("CONCORD INITIALIZED");
-
     // Teste do host client e core na inicizliacao:
     CD_HOST_ERROR("HOST TEST...");
 	Host::HostFunction();
@@ -116,9 +117,19 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     ImGui::SeparatorText("Welcome to CONCORD!!!!");
     ImGui::SeparatorText("HOST");
     if (ImGui::Button("START TRANSMISSION")) {
-        CD_HOST_INFO("INICIALIZANDO TRANSMISSÃO...");
+        CD_HOST_TRACE("INICIALIZANDO TRANSMISSÃO...");
+        Host::StartSocket();
     }
+    if (Host::GetSocketOpen()) {
+	    if (ImGui::Button("STOP TRANSMISSION")) {
+			CD_HOST_TRACE("FINALIZANDO TRANSMISSÃO...");
+            Host::CloseSocket();
+	    }
+    }
+
     ImGui::SeparatorText("CLIENT");
+    
+	// Texto Editável pra colocar o ip do host / transmissor
     char ipBuffer[256];
     strncpy_s(ipBuffer, sizeof(ipBuffer), Client::GetHostAddress().c_str(), _TRUNCATE);
 

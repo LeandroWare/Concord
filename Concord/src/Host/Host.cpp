@@ -1,6 +1,61 @@
 #include <iostream>
+#include <WS2tcpip.h>
+#include "../Utils/Log.h"
 #include "Host.h"
+
+SOCKET Host::hostSocket = INVALID_SOCKET;
+WSAData Host::wsaData = {0};
+sockaddr_in Host::RecvAddr;
+bool Host::socketOpen = false;
 
 void Host::HostFunction() {
 	std::cout << "Host Function Called!" << std::endl;
+}
+
+void Host::StartSocket() {
+	if (socketOpen) { return; }
+	
+	// initialize winsocket
+	int iResult = WSAStartup(MAKEWORD(2, 2), &wsaData);
+	if (iResult != 0) { CD_HOST_ERROR("WSAStartup Failed!!!" + std::to_string(iResult)); return; }
+
+	// create socket
+	hostSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	if (hostSocket == INVALID_SOCKET) { CD_HOST_ERROR("Socket function failed!"); return; }
+	CD_HOST_INFO("SOCKET FUNCTION SUCCEEDED!!");
+	
+	socketOpen = true;
+
+	// seta o socket pro bglh de so
+	bool broadcast = true;
+	setsockopt(hostSocket, SOL_SOCKET, SO_BROADCAST, (char*)&broadcast, sizeof(broadcast));
+	 
+	// send test data
+	unsigned short Port = 27015;
+	char SendBuf[1024];
+	int BufLen = 1024;
+
+	RecvAddr.sin_family = AF_INET;
+	RecvAddr.sin_port = htons(Port);
+	RecvAddr.sin_addr.s_addr = inet_pton(AF_INET, "192.168.1.1", nullptr);
+
+	// send datagram to the reciever
+	CD_HOST_TRACE("Enviando datagrama para 192.168.1.1...");
+	iResult = sendto(hostSocket, SendBuf, BufLen, 0, (SOCKADDR*)&RecvAddr, sizeof(RecvAddr));
+	if (iResult == SOCKET_ERROR) {
+		CD_HOST_ERROR("sendto Failer with error: " + std::to_string(WSAGetLastError()));
+		CloseSocket();
+		return;
+	}
+
+	CD_HOST_INFO("sendto SUCCESS!!");
+
+}
+
+void Host::CloseSocket() {
+	if (!socketOpen) { return; }
+	closesocket(hostSocket);
+	WSACleanup();
+
+	socketOpen = false;
 }

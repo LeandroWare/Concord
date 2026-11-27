@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Concord/Concord.vcxproj" />
+  <Project Path="Concord/Concord.vcxproj" Id="ac6cfc13-0b40-4345-acf7-7275ba79ce24" />
 </Solution>
