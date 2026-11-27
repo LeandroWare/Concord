@@ -29,7 +29,7 @@ void Host::StartSocket() {
 	// seta o socket pro bglh de so
 	bool broadcast = true;
 	setsockopt(hostSocket, SOL_SOCKET, SO_BROADCAST, (char*)&broadcast, sizeof(broadcast));
-	 
+
 	// send test data
 	unsigned short Port = 27015;
 	char SendBuf[1024];
@@ -37,10 +37,10 @@ void Host::StartSocket() {
 
 	RecvAddr.sin_family = AF_INET;
 	RecvAddr.sin_port = htons(Port);
-	RecvAddr.sin_addr.s_addr = inet_pton(AF_INET, "192.168.1.1", nullptr);
+	RecvAddr.sin_addr.s_addr = inet_pton(AF_INET, "26.156.39.61", nullptr);
 
 	// send datagram to the reciever
-	CD_HOST_TRACE("Enviando datagrama para 192.168.1.1...");
+	CD_HOST_TRACE("Enviando datagrama...");
 	iResult = sendto(hostSocket, SendBuf, BufLen, 0, (SOCKADDR*)&RecvAddr, sizeof(RecvAddr));
 	if (iResult == SOCKET_ERROR) {
 		CD_HOST_ERROR("sendto Failer with error: " + std::to_string(WSAGetLastError()));

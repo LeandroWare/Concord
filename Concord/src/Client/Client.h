@@ -7,6 +7,7 @@ public:
 	static void ClientFunction();
 	static void StartSocket();
 	static void CloseSocket();
+	static void TryGetPackage();
 
 	static inline void SetHostAddress(std::string ip) { hostAddress = ip; }
 	static inline std::string GetHostAddress() { return hostAddress; }

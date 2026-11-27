@@ -139,7 +139,15 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     }
     if (ImGui::Button("WATCH TRANSMISSION")) {
         CD_CLIENT_INFO("PEGANDO TRANSMISSÃO...");
+        Client::StartSocket();
     }
+    if (Client::GetSocketOpen()) {
+        Client::TryGetPackage();
+	    if (ImGui::Button("STOP WATCHING")) {
+            Client::CloseSocket();
+	    }
+    }
+
     ImGui::End();
 
     ImGui::Render();
