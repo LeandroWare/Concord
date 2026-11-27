@@ -40,6 +40,7 @@ void Client::StartSocket() {
 	}
 
 	CD_HOST_INFO("recvfrom SUCCESS!!");
+	socketOpen = false;
 }
 
 void Client::CloseSocket() {
@@ -67,4 +68,5 @@ void Client::TryGetPackage() {
 	}
 
 	CD_HOST_INFO("recvfrom SUCCESS!!");
+	socketOpen = false;
 }
