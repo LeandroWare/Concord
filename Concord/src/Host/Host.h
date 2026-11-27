@@ -6,6 +6,7 @@ public:
 	static void HostFunction();
 	static void StartSocket();
 	static void CloseSocket();
+	static void SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned long jpegSize);
 
 	static inline bool GetSocketOpen() { return socketOpen; }
 

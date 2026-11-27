@@ -2,14 +2,18 @@
 
 #include <iostream>
 
-#include <WinSock2.h>
-
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <wrl/client.h>
 
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
+
+#include <turbojpeg.h>
 
 #include "Core/Core.h"
 #include "Host/Host.h"
@@ -20,6 +24,20 @@
 /* We will use this renderer to draw into this window every frame. */
 static SDL_Window* window = NULL;
 static SDL_Renderer* renderer = NULL;
+
+ID3D11Device* d3d11Device;
+IDXGIDevice* dxgiDevice = nullptr;
+ID3D11DeviceContext* deviceContext;
+IDXGIAdapter* idxgiAdapter;
+IDXGIOutput* idxgiOutput;
+IDXGIOutput1* idxgiOutput1;
+IDXGIOutputDuplication* dxgiOutputDuplication;
+ID3D11Texture2D* stagingTexture;
+DXGI_OUTDUPL_DESC outdupldesc = {};
+
+SDL_Texture* screenTexture = nullptr;
+
+tjhandle TURBOHandle;
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
@@ -79,6 +97,40 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
+    // Preparando o DXGI
+    D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, 0, 0, nullptr, 0, D3D11_SDK_VERSION, &d3d11Device, nullptr, &deviceContext);
+
+    d3d11Device->QueryInterface(__uuidof(IDXGIDevice), (void**)&dxgiDevice);
+
+    dxgiDevice->GetAdapter(&idxgiAdapter);
+
+    idxgiAdapter->EnumOutputs(0, &idxgiOutput);
+
+    idxgiOutput->QueryInterface(&idxgiOutput1);
+
+    idxgiOutput1->DuplicateOutput(d3d11Device, &dxgiOutputDuplication);
+
+    
+    dxgiOutputDuplication->GetDesc(&outdupldesc);
+
+    D3D11_TEXTURE2D_DESC text2dDesc = {};
+    text2dDesc.Usage = D3D11_USAGE_STAGING;
+    text2dDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    text2dDesc.BindFlags = 0;
+    text2dDesc.Width = outdupldesc.ModeDesc.Width;
+    text2dDesc.Height = outdupldesc.ModeDesc.Height;
+    text2dDesc.Format = outdupldesc.ModeDesc.Format;
+    text2dDesc.MipLevels = 1;
+    text2dDesc.ArraySize = 1;
+    text2dDesc.SampleDesc.Count = 1;
+    text2dDesc.SampleDesc.Quality = 0;
+    text2dDesc.MiscFlags = 0;
+    d3d11Device->CreateTexture2D(&text2dDesc, nullptr, &stagingTexture);
+
+    screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, outdupldesc.ModeDesc.Width, outdupldesc.ModeDesc.Height);
+
+    TURBOHandle = tjInitCompress();
+
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
@@ -119,8 +171,47 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     if (ImGui::Button("START TRANSMISSION")) {
         CD_HOST_TRACE("INICIALIZANDO TRANSMISSÃO...");
         Host::StartSocket();
+        //Client::StartSocket(27016); // host escuta por novos ouvintes nessa porta
     }
     if (Host::GetSocketOpen()) {
+        //Host::SendPackage(27015); // host transmite nessa porta
+
+        ID3D11Texture2D* desktopTexture;
+        IDXGIResource* dxgiResource = nullptr;
+        DXGI_OUTDUPL_FRAME_INFO frameInfo = {};
+        HRESULT hr = dxgiOutputDuplication->AcquireNextFrame(0, &frameInfo, &dxgiResource);
+        if (SUCCEEDED(hr)) {
+    		hr = dxgiResource->QueryInterface(&desktopTexture);
+	        if (SUCCEEDED(hr)) {
+	            deviceContext->CopyResource(stagingTexture, desktopTexture);
+	            desktopTexture->Release();
+	            dxgiResource->Release();
+	            dxgiOutputDuplication->ReleaseFrame();
+	            D3D11_MAPPED_SUBRESOURCE mappedResource = {};
+	            hr = deviceContext->Map(stagingTexture, 0, D3D11_MAP_READ, 0, &mappedResource);
+	            if (SUCCEEDED(hr)) {
+		            // usar mappedResource.pData aqui
+                    SDL_UpdateTexture(screenTexture, nullptr, mappedResource.pData, mappedResource.RowPitch);
+
+                    // Comprimir e mandar
+                    unsigned char* jpegBuf = nullptr;
+                    unsigned long jpegSize = 0;
+                    int success = tjCompress2(TURBOHandle, (const unsigned char*)mappedResource.pData, outdupldesc.ModeDesc.Width, mappedResource.RowPitch, outdupldesc.ModeDesc.Height, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, 1, TJFLAG_FASTDCT);
+                    
+	            	if (success == 0) {
+	            		// Enviar os dados aqui
+	                    Host::SendPackage(27015, jpegBuf, jpegSize);
+                        CD_HOST_INFO("TAMANHO EM KB: " + std::to_string(jpegSize / 1024));
+                    }else {
+                        CD_HOST_ERROR("ERRO COM O JPEG: " + std::string(tjGetErrorStr()));
+                    }
+
+	            	tjFree(jpegBuf);
+	            }
+        		deviceContext->Unmap(stagingTexture, 0);
+	        }
+        }
+
 	    if (ImGui::Button("STOP TRANSMISSION")) {
 			CD_HOST_TRACE("FINALIZANDO TRANSMISSÃO...");
             Host::CloseSocket();
@@ -128,18 +219,11 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     }
 
     ImGui::SeparatorText("CLIENT");
-    
-	// Texto Editável pra colocar o ip do host / transmissor
-    char ipBuffer[256];
-    strncpy_s(ipBuffer, sizeof(ipBuffer), Client::GetHostAddress().c_str(), _TRUNCATE);
 
-    if (ImGui::InputText("IP Address", ipBuffer, sizeof(ipBuffer))) {
-        /// TODO / BUG Verificar se o ip é válido antes de setar (aí ele só reseta)
-        Client::SetHostAddress(std::string(ipBuffer));
-    }
     if (ImGui::Button("WATCH TRANSMISSION")) {
         CD_CLIENT_INFO("PEGANDO TRANSMISSÃO...");
-        Client::StartSocket();
+        //Client::StartSocket(27016);
+        Client::StartSocket(27015);
     }
     if (Client::GetSocketOpen()) {
         Client::TryGetPackage();
@@ -155,6 +239,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 
     /* clear the window to the draw color. */
     SDL_RenderClear(renderer);
+    if (Host::GetSocketOpen() && screenTexture != nullptr) {
+        SDL_RenderTexture(renderer, screenTexture, nullptr, nullptr);
+    }
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
     /* put the newly-cleared rendering on the screen. */
     SDL_RenderPresent(renderer);

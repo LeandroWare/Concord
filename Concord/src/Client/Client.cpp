@@ -2,7 +2,6 @@
 #include "../Utils/Log.h"
 #include "Client.h"
 
-std::string Client::hostAddress = "127.0.0.1";
 SOCKET Client::clientSocket = INVALID_SOCKET;
 WSAData Client::wsaData = { 0 };
 sockaddr_in Client::RecvAddr;
@@ -12,7 +11,7 @@ void Client::ClientFunction() {
 	std::cout << "Client Function Called!" << std::endl;
 }
 
-void Client::StartSocket() {
+void Client::StartSocket(unsigned short port) {
 	if (socketOpen) { return; }
 
 	// initialize winsocket
@@ -25,9 +24,8 @@ void Client::StartSocket() {
 	std::cout << "SOCKET FUNCTION SUCCEEDED!!" << std::endl;
 
 	// bindar na porta
-	unsigned short Port = 27015;
 	RecvAddr.sin_family = AF_INET;
-	RecvAddr.sin_port = htons(Port);
+	RecvAddr.sin_port = htons(port);
 	bind(clientSocket, (SOCKADDR*)&RecvAddr, sizeof(RecvAddr));
 
 	socketOpen = true;
@@ -43,8 +41,8 @@ void Client::CloseSocket() {
 
 void Client::TryGetPackage() {
 	// receive datagram from host
-	char RecvBuf[1024];
-	int BufLen = 1024;
+	char RecvBuf[10024];
+	int BufLen = 10024;
 
 	struct sockaddr_in SenderAddr;
 	int SenderAddrSize = sizeof(SenderAddr);
@@ -58,5 +56,5 @@ void Client::TryGetPackage() {
 	}
 
 	CD_HOST_INFO("recvfrom SUCCESS!!");
-	socketOpen = false;
+	//socketOpen = false;
 }

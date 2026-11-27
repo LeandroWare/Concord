@@ -5,16 +5,13 @@
 class Client {
 public:
 	static void ClientFunction();
-	static void StartSocket();
+	static void StartSocket(unsigned short port);
 	static void CloseSocket();
 	static void TryGetPackage();
 
-	static inline void SetHostAddress(std::string ip) { hostAddress = ip; }
-	static inline std::string GetHostAddress() { return hostAddress; }
 	static inline bool GetSocketOpen() { return socketOpen; }
 
 public:
-	static std::string hostAddress;
 	static SOCKET clientSocket;
 	static WSADATA wsaData;
 	static sockaddr_in RecvAddr;
