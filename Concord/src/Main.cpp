@@ -39,6 +39,9 @@ SDL_Texture* screenTexture = nullptr;
 
 tjhandle TURBOHandle;
 
+unsigned char* frameBuffer = nullptr;
+int lastIndex = -1;
+
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 {
@@ -226,7 +229,20 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         Client::StartSocket(27015);
     }
     if (Client::GetSocketOpen()) {
-        char& recvBuf = Client::TryGetPackage();
+        char* recvBuf = Client::TryGetPackage();
+        if (recvBuf[1023] == 0 && frameBuffer != nullptr) {
+	        // já temos o frame completo e podemos mostrar na tela
+            // descomprimir o frameBuffer e aí fazer o update no sdl texture e mostrar na tela
+            tjInitDecompress();
+            int width = outdupldesc.ModeDesc.Width;
+            int height = outdupldesc.ModeDesc.Height;
+            tjDecompressHeader3(TURBOHandle, frameBuffer, lastIndex * 1023, &width, &height, nullptr, nullptr);
+            //tjDecompress2(TURBOHandle,frameBuffer, lastIndex * 1023, screenTexture, outdupldesc.ModeDesc.Width, );
+        	frameBuffer = nullptr;
+        }else {
+            memcpy(frameBuffer, &recvBuf, 1023);
+            lastIndex = recvBuf[1023];
+        }
 
 	    if (ImGui::Button("STOP WATCHING")) {
             Client::CloseSocket();

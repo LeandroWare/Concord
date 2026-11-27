@@ -39,7 +39,7 @@ void Client::CloseSocket() {
 	socketOpen = false;
 }
 
-char& Client::TryGetPackage() {
+char* Client::TryGetPackage() {
 	// receive datagram from host
 	char RecvBuf[1024];
 	int BufLen = 1024;
@@ -53,7 +53,7 @@ char& Client::TryGetPackage() {
 		CD_HOST_ERROR("recvfrom Failed with error: " + std::to_string(WSAGetLastError()));
 		//CloseSocket();
 	}else {
-		return *RecvBuf;
+		return RecvBuf;
 		CD_HOST_INFO("recvfrom SUCCESS!!");
 		//socketOpen = false;
 	}

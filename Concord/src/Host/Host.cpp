@@ -46,9 +46,10 @@ void Host::SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned lon
 	inet_pton(AF_INET, "26.156.39.61", &addrBuff);
 	RecvAddr.sin_addr.s_addr = addrBuff;
 
-	int fors = jpegSize / 1024;
+	int fors = jpegSize / 1023;
 	for (int i = 0; i < fors; i++) {
-		memcpy(&SendBuf, &jpegBuf[1024 * i], 1024);
+		memcpy(&SendBuf, &jpegBuf[1023 * i], 1023);
+		SendBuf[1023] = i;
 
 		// send datagram to the reciever
 		CD_HOST_TRACE("Enviando datagrama...");
