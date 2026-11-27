@@ -37,9 +37,9 @@ void Host::StartSocket() {
 
 	RecvAddr.sin_family = AF_INET;
 	RecvAddr.sin_port = htons(Port);
-	void* addrBuff = new UINT(0);
-	inet_pton(AF_INET, "26.156.39.61", addrBuff);
-	RecvAddr.sin_addr.s_addr = (UINT)addrBuff;
+	UINT addrBuff = 0;
+	inet_pton(AF_INET, "127.0.0.1", &addrBuff);
+	RecvAddr.sin_addr.s_addr = addrBuff;
 
 	// send datagram to the reciever
 	CD_HOST_TRACE("Enviando datagrama...");
