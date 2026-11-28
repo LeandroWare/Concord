@@ -1,19 +1,34 @@
 #pragma once
 #include <WinSock2.h>
 #include <string>
+#include <thread>
+#include <turbojpeg.h>
+#include <vector>
 
 class Client {
 public:
 	static void ClientFunction();
 	static void StartSocket(unsigned short port);
 	static void CloseSocket();
-	static char* TryGetPackage();
+	static Datagram TryGetPackage();
 
 	static inline bool GetSocketOpen() { return socketOpen; }
+
+private:
+	static void AsyncGetData();
 
 public:
 	static SOCKET clientSocket;
 	static WSADATA wsaData;
 	static sockaddr_in RecvAddr;
 	static bool socketOpen;
+	static std::thread t1;
+	
+	// da leitura da thread
+	static int currentFrameId;
+	static std::vector<unsigned char> frameBuffer;
+	static tjhandle decompressHandle;
+	static std::vector<unsigned char> pixelBuffer;
+	static Datagram RecvData;
+	static int receivedChunks;
 };

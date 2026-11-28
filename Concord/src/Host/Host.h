@@ -6,7 +6,7 @@ public:
 	static void HostFunction();
 	static void StartSocket();
 	static void CloseSocket();
-	static void SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned long jpegSize);
+	static void SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned long jpegSize, int width, int height);
 
 	static inline bool GetSocketOpen() { return socketOpen; }
 
@@ -15,4 +15,5 @@ public:
 	static WSADATA wsaData;
 	static sockaddr_in RecvAddr;
 	static bool socketOpen;
+	static uint32_t frameId; 
 };

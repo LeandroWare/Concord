@@ -38,9 +38,11 @@ DXGI_OUTDUPL_DESC outdupldesc = {};
 SDL_Texture* screenTexture = nullptr;
 
 tjhandle TURBOHandle;
+tjhandle decompressHandle;
 
-unsigned char* frameBuffer = nullptr;
+std::vector<unsigned char> frameBuffer = {};
 int lastIndex = -1;
+int currentFrameId = -1;
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
@@ -133,6 +135,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, outdupldesc.ModeDesc.Width, outdupldesc.ModeDesc.Height);
 
     TURBOHandle = tjInitCompress();
+	decompressHandle = tjInitDecompress();
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -199,12 +202,12 @@ SDL_AppResult SDL_AppIterate(void* appstate)
                     // Comprimir e mandar
                     unsigned char* jpegBuf = nullptr;
                     unsigned long jpegSize = 0;
-                    int success = tjCompress2(TURBOHandle, (const unsigned char*)mappedResource.pData, outdupldesc.ModeDesc.Width, mappedResource.RowPitch, outdupldesc.ModeDesc.Height, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, 1, TJFLAG_FASTDCT);
+                    int success = tjCompress2(TURBOHandle, (const unsigned char*)mappedResource.pData, outdupldesc.ModeDesc.Width, mappedResource.RowPitch, outdupldesc.ModeDesc.Height, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, 50, TJFLAG_FASTDCT);
                     
 	            	if (success == 0) {
 	            		// Enviar os dados aqui
-	                    Host::SendPackage(27015, jpegBuf, jpegSize);
-                        CD_HOST_INFO("TAMANHO EM KB: " + std::to_string(jpegSize / 1024));
+	                    Host::SendPackage(27015, jpegBuf, jpegSize, outdupldesc.ModeDesc.Width, outdupldesc.ModeDesc.Height);
+                        //CD_HOST_INFO("TAMANHO EM KB: " + std::to_string(jpegSize / 1024));
                     }else {
                         CD_HOST_ERROR("ERRO COM O JPEG: " + std::string(tjGetErrorStr()));
                     }
@@ -229,20 +232,10 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         Client::StartSocket(27015);
     }
     if (Client::GetSocketOpen()) {
-        char* recvBuf = Client::TryGetPackage();
-        if (recvBuf[1023] == 0 && frameBuffer != nullptr) {
-	        // já temos o frame completo e podemos mostrar na tela
-            // descomprimir o frameBuffer e aí fazer o update no sdl texture e mostrar na tela
-            tjInitDecompress();
-            int width = outdupldesc.ModeDesc.Width;
-            int height = outdupldesc.ModeDesc.Height;
-            tjDecompressHeader3(TURBOHandle, frameBuffer, lastIndex * 1023, &width, &height, nullptr, nullptr);
-            //tjDecompress2(TURBOHandle,frameBuffer, lastIndex * 1023, screenTexture, outdupldesc.ModeDesc.Width, );
-        	frameBuffer = nullptr;
-        }else {
-            memcpy(frameBuffer, &recvBuf, 1023);
-            lastIndex = recvBuf[1023];
-        }
+    	if (Core::GetClientHasNewFrame()) {
+    		SDL_UpdateTexture(screenTexture, nullptr, Client::pixelBuffer.data(), Client::RecvData.width * 4);
+    		Core::SetClientHasNewFrame(false);
+    	}
 
 	    if (ImGui::Button("STOP WATCHING")) {
             Client::CloseSocket();
@@ -256,7 +249,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 
     /* clear the window to the draw color. */
     SDL_RenderClear(renderer);
-    if (Host::GetSocketOpen() && screenTexture != nullptr) {
+    if ((Host::GetSocketOpen() || Client::GetSocketOpen()) && screenTexture != nullptr) {
         SDL_RenderTexture(renderer, screenTexture, nullptr, nullptr);
     }
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
