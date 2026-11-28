@@ -89,17 +89,18 @@ void Client::AsyncGetData() {
 			}
     		
 			frameBuffer.resize(RecvData.jpegsize + 1024);
-    		
-			if (RecvData.lastFrame) {
-				// adiciona o pedaço do bglh no bglh
-				memcpy(frameBuffer.data() + RecvData.index * sizeof(RecvData.data), &RecvData.data, sizeof(RecvData.data));
-				receivedChunks++;
-    			
-				if (receivedChunks < RecvData.totalChunks) {
-					frameBuffer.clear();
-					receivedChunks = 0;
-					continue;
-				}
+			
+			// adiciona o pedaço do bglh no bglh
+			memcpy(frameBuffer.data() + RecvData.index * sizeof(RecvData.data), &RecvData.data, sizeof(RecvData.data));
+			receivedChunks++;
+			
+			if (receivedChunks > RecvData.totalChunks) {
+				frameBuffer.clear();
+				receivedChunks = 0;
+				continue;
+			}
+			
+			if (receivedChunks == RecvData.totalChunks) {
 				
 				// descompacta e exibe o frame
 				// já temos o frame completo e podemos mostrar na tela
@@ -127,10 +128,6 @@ void Client::AsyncGetData() {
     			
 				frameBuffer.clear();
 				receivedChunks = 0;
-			}else {
-				// adiciona o pedaço do bglh no bglh
-				memcpy(frameBuffer.data() + RecvData.index * sizeof(RecvData.data), &RecvData.data, sizeof(RecvData.data));
-				receivedChunks++;
 			}
 		}
 	}

@@ -52,7 +52,7 @@ void Host::SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned lon
 	RecvAddr.sin_family = AF_INET;
 	RecvAddr.sin_port = htons(port);
 	UINT addrBuff = 0;
-	inet_pton(AF_INET, "26.156.39.61", &addrBuff);
+	inet_pton(AF_INET, "127.0.0.1", &addrBuff);
 	RecvAddr.sin_addr.s_addr = addrBuff;
 
 	int fors = (jpegSize + 1023) / 1024;
