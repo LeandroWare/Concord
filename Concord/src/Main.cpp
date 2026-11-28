@@ -174,6 +174,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     ImGui::Begin("Concord Panel");
     ImGui::SeparatorText("Welcome to CONCORD!!!!");
     ImGui::SeparatorText("HOST");
+	
     if (ImGui::Button("START TRANSMISSION")) {
         CD_HOST_TRACE("INICIALIZANDO TRANSMISSÃO...");
         Host::StartSocket();
@@ -234,7 +235,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     if (Client::GetSocketOpen()) {
     	if (Core::GetClientHasNewFrame()) {
     		if (Client::RecvData.width != screenTexture->w || Client::RecvData.height != screenTexture->h) {
-    			SDL_free(screenTexture);
+    			SDL_DestroyTexture(screenTexture);
     			screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, Client::RecvData.width, Client::RecvData.height);
     		}
     		SDL_UpdateTexture(screenTexture, nullptr, Client::pixelBuffer.data(), Client::RecvData.width * 4);
@@ -245,6 +246,10 @@ SDL_AppResult SDL_AppIterate(void* appstate)
             Client::CloseSocket();
 	    }
     }
+	
+	ImGui::SeparatorText("Info.");
+	ImGui::Text("Frames Capturados: %d", Client::framesCapturados);
+	ImGui::Text("Frames Perdidos: %d", Client::framesPerdidos);
 
     ImGui::End();
 

@@ -15,6 +15,8 @@ tjhandle Client::decompressHandle;
 Datagram Client::RecvData = {};
 std::vector<unsigned char> Client::pixelBuffer;
 int Client::receivedChunks = 0;
+int Client::framesCapturados = 0;
+int Client::framesPerdidos = 0;
 
 void Client::ClientFunction() {
 	std::cout << "Client Function Called!" << std::endl;
@@ -79,14 +81,18 @@ Datagram Client::TryGetPackage() {
 
 void Client::AsyncGetData() {
 	while (1) {
-		RecvData = Client::TryGetPackage();
+		Datagram rawData = Client::TryGetPackage();
 		//CD_CLIENT_INFO("RECIEVED DATA: " + std::to_string(RecvData.jpegsize) + " | FRAME ID: " + std::to_string(RecvData.frameId) + " CURRENT: " + std::to_string(currentFrameId));
-		if (RecvData.frameId == currentFrameId  || RecvData.frameId > currentFrameId) {
-			if (RecvData.frameId > currentFrameId) {
+		if (rawData.frameId == currentFrameId  || rawData.frameId > currentFrameId) {
+			if (rawData.frameId > currentFrameId) {
+				if (RecvData.totalChunks > receivedChunks && receivedChunks > 0) {
+					framesPerdidos++;
+				}
 				frameBuffer.clear();
 				receivedChunks = 0;
 				currentFrameId = RecvData.frameId;
 			}
+			RecvData = rawData;
     		
 			frameBuffer.resize(RecvData.jpegsize + 1024);
 			
@@ -97,11 +103,11 @@ void Client::AsyncGetData() {
 			if (receivedChunks > RecvData.totalChunks) {
 				frameBuffer.clear();
 				receivedChunks = 0;
+				framesPerdidos++;
 				continue;
 			}
 			
 			if (receivedChunks == RecvData.totalChunks) {
-				
 				// descompacta e exibe o frame
 				// já temos o frame completo e podemos mostrar na tela
 				// descomprimir o frameBuffer e aí fazer o update no sdl texture e mostrar na tela
@@ -113,6 +119,7 @@ void Client::AsyncGetData() {
 					if (tjDecompress2(decompressHandle, frameBuffer.data(), RecvData.jpegsize, pixelBuffer.data(), RecvData.width, RecvData.width * 4, RecvData.height, TJPF_BGRA, 0) == 0) {
 						//SDL_UpdateTexture(screenTexture, nullptr, pixelBuffer.data(), RecvData.width * 4);
 						Core::SetClientHasNewFrame(true);
+						framesCapturados++;
 					}else {
 						CD_CORE_ERROR("ERROR DECOMPRESS 2: " + std::string(tjGetErrorStr2(decompressHandle)));
 						//Client::CloseSocket();

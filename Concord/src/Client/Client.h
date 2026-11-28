@@ -31,4 +31,8 @@ public:
 	static std::vector<unsigned char> pixelBuffer;
 	static Datagram RecvData;
 	static int receivedChunks;
+	
+	//info
+	static int framesCapturados;
+	static int framesPerdidos;
 };
