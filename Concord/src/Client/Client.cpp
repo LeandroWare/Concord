@@ -95,12 +95,12 @@ void Client::AsyncGetData() {
 				memcpy(frameBuffer.data() + RecvData.index * sizeof(RecvData.data), &RecvData.data, sizeof(RecvData.data));
 				receivedChunks++;
     			
-				if (receivedChunks < RecvData.totalChunks) {
+				/*if (receivedChunks < RecvData.totalChunks) {
 					frameBuffer.clear();
 					currentFrameId = -1;
 					receivedChunks = 0;
 					continue;
-				}
+				}*/
 				
 				// descompacta e exibe o frame
 				// já temos o frame completo e podemos mostrar na tela
