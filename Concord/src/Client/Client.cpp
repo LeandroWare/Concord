@@ -3,6 +3,9 @@
 #include "../Core/Core.h"
 #include "Client.h"
 
+#include <ws2ipdef.h>
+#include <WS2tcpip.h>
+
 SOCKET Client::clientSocket = INVALID_SOCKET;
 WSAData Client::wsaData = { 0 };
 sockaddr_in Client::RecvAddr;
@@ -34,13 +37,24 @@ void Client::StartSocket(unsigned short port) {
 	if (clientSocket == INVALID_SOCKET) { std::cerr << "Socket function failed!" << std::endl; return; }
 	std::cout << "SOCKET FUNCTION SUCCEEDED!!" << std::endl;
 
+	BOOL reuse = true;
+	setsockopt(clientSocket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
+	
 	// bindar na porta
 	RecvAddr.sin_family = AF_INET;
 	RecvAddr.sin_port = htons(port);
+	RecvAddr.sin_addr.s_addr = htonl(INADDR_ANY);
+	
 	bind(clientSocket, (SOCKADDR*)&RecvAddr, sizeof(RecvAddr));
 
-	int rcvbuf = 2097152; // 2mb
-	setsockopt(clientSocket, SOL_SOCKET, SO_RCVBUF, (const char*)&rcvbuf, sizeof(rcvbuf));
+	//int rcvbuf = 2097152; // 2mb
+	//setsockopt(clientSocket, SOL_SOCKET, SO_RCVBUF, (const char*)&rcvbuf, sizeof(rcvbuf));
+	
+	ip_mreq mreq;
+	inet_pton(AF_INET, "239.255.42.10", &mreq.imr_multiaddr);
+	mreq.imr_interface.s_addr = htonl(INADDR_ANY);
+	
+	setsockopt(clientSocket, IPPROTO_IP, IP_ADD_MEMBERSHIP, (const char*)&mreq, sizeof(mreq));
 	
 	socketOpen = true;
 	decompressHandle = tjInitDecompress();

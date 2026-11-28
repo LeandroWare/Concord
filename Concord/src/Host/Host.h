@@ -16,4 +16,5 @@ public:
 	static sockaddr_in RecvAddr;
 	static bool socketOpen;
 	static uint32_t frameId; 
+	static std::string hostIp;
 };

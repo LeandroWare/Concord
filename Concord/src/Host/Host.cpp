@@ -9,6 +9,7 @@ WSAData Host::wsaData = {0};
 sockaddr_in Host::RecvAddr;
 bool Host::socketOpen = false;
 uint32_t Host::frameId = 0;
+std::string Host::hostIp = "192.168.1.1";
 
 void Host::HostFunction() {
 	std::cout << "Host Function Called!" << std::endl;
@@ -24,6 +25,14 @@ void Host::StartSocket() {
 	// create socket
 	hostSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 	if (hostSocket == INVALID_SOCKET) { CD_HOST_ERROR("Socket function failed!"); return; }
+	
+	int ttl = 1;
+	setsockopt(hostSocket, IPPROTO_IP, IP_MULTICAST_TTL, (const char*)&ttl, sizeof(ttl));
+	
+	in_addr addr = {};
+	inet_pton(AF_INET, hostIp.c_str(), &addr.s_addr);
+	setsockopt(hostSocket, IPPROTO_IP, IP_MULTICAST_IF, (const char*)&addr, sizeof(addr));
+	
 	CD_HOST_INFO("SOCKET FUNCTION SUCCEEDED!!");
 	
 	socketOpen = true;
@@ -51,10 +60,8 @@ void Host::SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned lon
 
 	RecvAddr.sin_family = AF_INET;
 	RecvAddr.sin_port = htons(port);
-	UINT addrBuff = 0;
-	inet_pton(AF_INET, "26.156.39.61", &addrBuff);
-	RecvAddr.sin_addr.s_addr = addrBuff;
-
+	inet_pton(AF_INET, "239.255.42.10", &RecvAddr.sin_addr);
+	
 	int fors = (jpegSize + 1023) / 1024;
 	datagramaToSend.totalChunks = fors;
 	for (int i = 0; i < fors; i++) {

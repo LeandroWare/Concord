@@ -44,6 +44,10 @@ std::vector<unsigned char> frameBuffer = {};
 int lastIndex = -1;
 int currentFrameId = -1;
 
+int quality = 20;
+int scale = 2;
+int outputIndex = 0;
+
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 {
@@ -109,7 +113,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 
     dxgiDevice->GetAdapter(&idxgiAdapter);
 
-    idxgiAdapter->EnumOutputs(0, &idxgiOutput);
+    idxgiAdapter->EnumOutputs(outputIndex, &idxgiOutput);
 
     idxgiOutput->QueryInterface(&idxgiOutput1);
 
@@ -138,6 +142,31 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 	decompressHandle = tjInitDecompress();
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
+}
+// BUG TODO : ARRUMAR PRA TROCAR DE VOLTA PRO MONITOR 1
+void UpdateScreen() {
+	outdupldesc = {};
+	idxgiAdapter->EnumOutputs(outputIndex, &idxgiOutput);
+	idxgiOutput->QueryInterface(&idxgiOutput1);
+	idxgiOutput1->DuplicateOutput(d3d11Device, &dxgiOutputDuplication);
+	dxgiOutputDuplication->GetDesc(&outdupldesc);
+
+	D3D11_TEXTURE2D_DESC text2dDesc = {};
+	text2dDesc.Usage = D3D11_USAGE_STAGING;
+	text2dDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+	text2dDesc.BindFlags = 0;
+	text2dDesc.Width = outdupldesc.ModeDesc.Width;
+	text2dDesc.Height = outdupldesc.ModeDesc.Height;
+	text2dDesc.Format = outdupldesc.ModeDesc.Format;
+	text2dDesc.MipLevels = 1;
+	text2dDesc.ArraySize = 1;
+	text2dDesc.SampleDesc.Count = 1;
+	text2dDesc.SampleDesc.Quality = 0;
+	text2dDesc.MiscFlags = 0;
+	d3d11Device->CreateTexture2D(&text2dDesc, nullptr, &stagingTexture);
+	
+	SDL_DestroyTexture(screenTexture);
+	screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, outdupldesc.ModeDesc.Width, outdupldesc.ModeDesc.Height);
 }
 
 /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
@@ -175,6 +204,26 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     ImGui::SeparatorText("Welcome to CONCORD!!!!");
     ImGui::SeparatorText("HOST");
 	
+    char textBuf[256];
+	strncpy_s(textBuf, sizeof(textBuf), Host::hostIp.c_str(), _TRUNCATE);
+    if (ImGui::InputText("Host Ip", textBuf, sizeof(textBuf))) {
+        Host::hostIp = std::string(textBuf);
+    }
+	
+	ImGui::InputInt("Quality", &quality);
+	std::string downscaleText = "Downscale (" + std::to_string(outdupldesc.ModeDesc.Height/scale) + "p)";
+	if (ImGui::InputInt(downscaleText.c_str(), &scale)) {
+		if (scale <= 0) {
+			scale = 1;
+		}
+	}
+	if (ImGui::InputInt("Screen index", &outputIndex)) {
+		if (outputIndex < 0) {
+			outputIndex = 0;
+		}
+		UpdateScreen();
+	}
+
     if (ImGui::Button("START TRANSMISSION")) {
         CD_HOST_TRACE("INICIALIZANDO TRANSMISSÃO...");
         Host::StartSocket();
@@ -197,17 +246,34 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 	            D3D11_MAPPED_SUBRESOURCE mappedResource = {};
 	            hr = deviceContext->Map(stagingTexture, 0, D3D11_MAP_READ, 0, &mappedResource);
 	            if (SUCCEEDED(hr)) {
+	            	
+	            	const int dstW = outdupldesc.ModeDesc.Width / scale;
+	            	const int dstH = outdupldesc.ModeDesc.Height / scale;
+	            	
+	            	static std::vector<uint32_t> downscaleBuf;
+	            	downscaleBuf.resize(static_cast<size_t>(dstW) * dstH);
+	            	
+
+	            	const unsigned char* srcBytes = static_cast<const unsigned char*>(mappedResource.pData);
+	            	for (int y = 0; y < dstH; y++) {
+	            		const uint32_t* srcRow = reinterpret_cast<const uint32_t*>(srcBytes + (y * scale) * mappedResource.RowPitch);
+	            		uint32_t* dstRow = downscaleBuf.data() + y * dstW;
+	            		for (int x = 0; x < dstW; x++) {
+	            			dstRow[x] = srcRow[x * scale];
+	            		}
+	            	}
+	            	
 		            // usar mappedResource.pData aqui
                     SDL_UpdateTexture(screenTexture, nullptr, mappedResource.pData, mappedResource.RowPitch);
 
                     // Comprimir e mandar
                     unsigned char* jpegBuf = nullptr;
                     unsigned long jpegSize = 0;
-                    int success = tjCompress2(TURBOHandle, (const unsigned char*)mappedResource.pData, outdupldesc.ModeDesc.Width, mappedResource.RowPitch, outdupldesc.ModeDesc.Height, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, 1, TJFLAG_FASTDCT);
+                    int success = tjCompress2(TURBOHandle, reinterpret_cast<const unsigned char*>(downscaleBuf.data()), dstW, dstW * 4, dstH, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, quality, TJFLAG_FASTDCT);
                     
 	            	if (success == 0) {
 	            		// Enviar os dados aqui
-	                    Host::SendPackage(27015, jpegBuf, jpegSize, outdupldesc.ModeDesc.Width, outdupldesc.ModeDesc.Height);
+	                    Host::SendPackage(27015, jpegBuf, jpegSize, dstW, dstH);
                         //CD_HOST_INFO("TAMANHO EM KB: " + std::to_string(jpegSize / 1024));
                     }else {
                         CD_HOST_ERROR("ERRO COM O JPEG: " + std::string(tjGetErrorStr()));
