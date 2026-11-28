@@ -80,9 +80,9 @@ Datagram Client::TryGetPackage() {
 void Client::AsyncGetData() {
 	while (1) {
 		RecvData = Client::TryGetPackage();
-		CD_CLIENT_INFO("RECIEVED DATA: " + std::to_string(RecvData.jpegsize) + " | FRAME ID: " + std::to_string(RecvData.frameId) + " CURRENT: " + std::to_string(currentFrameId));
-		if (RecvData.frameId == currentFrameId || currentFrameId == -1 || RecvData.frameId > currentFrameId) {
-			if (currentFrameId == -1 || RecvData.frameId > currentFrameId) {
+		//CD_CLIENT_INFO("RECIEVED DATA: " + std::to_string(RecvData.jpegsize) + " | FRAME ID: " + std::to_string(RecvData.frameId) + " CURRENT: " + std::to_string(currentFrameId));
+		if (RecvData.frameId == currentFrameId  || RecvData.frameId > currentFrameId) {
+			if (RecvData.frameId > currentFrameId) {
 				frameBuffer.clear();
 				receivedChunks = 0;
 				currentFrameId = RecvData.frameId;
@@ -95,12 +95,11 @@ void Client::AsyncGetData() {
 				memcpy(frameBuffer.data() + RecvData.index * sizeof(RecvData.data), &RecvData.data, sizeof(RecvData.data));
 				receivedChunks++;
     			
-				/*if (receivedChunks < RecvData.totalChunks) {
+				if (receivedChunks < RecvData.totalChunks) {
 					frameBuffer.clear();
-					currentFrameId = -1;
 					receivedChunks = 0;
 					continue;
-				}*/
+				}
 				
 				// descompacta e exibe o frame
 				// já temos o frame completo e podemos mostrar na tela
@@ -117,19 +116,16 @@ void Client::AsyncGetData() {
 						CD_CORE_ERROR("ERROR DECOMPRESS 2: " + std::string(tjGetErrorStr2(decompressHandle)));
 						//Client::CloseSocket();
 						frameBuffer.clear();
-						currentFrameId = -1;
 						receivedChunks = 0;
 					}
 				}else {
 					CD_CORE_ERROR("ERROR DECOMPRESS HEADER 3: " + std::string(tjGetErrorStr2(decompressHandle)));
 					//Client::CloseSocket();
 					frameBuffer.clear();
-					currentFrameId = -1;
 					receivedChunks = 0;
 				}
     			
 				frameBuffer.clear();
-				currentFrameId = -1;
 				receivedChunks = 0;
 			}else {
 				// adiciona o pedaço do bglh no bglh

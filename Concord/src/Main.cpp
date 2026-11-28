@@ -72,7 +72,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
         SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
-    SDL_SetRenderVSync(renderer, 0);
+    SDL_SetRenderVSync(renderer, 1);
 
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(window);
@@ -202,7 +202,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
                     // Comprimir e mandar
                     unsigned char* jpegBuf = nullptr;
                     unsigned long jpegSize = 0;
-                    int success = tjCompress2(TURBOHandle, (const unsigned char*)mappedResource.pData, outdupldesc.ModeDesc.Width, mappedResource.RowPitch, outdupldesc.ModeDesc.Height, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, 50, TJFLAG_FASTDCT);
+                    int success = tjCompress2(TURBOHandle, (const unsigned char*)mappedResource.pData, outdupldesc.ModeDesc.Width, mappedResource.RowPitch, outdupldesc.ModeDesc.Height, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, 1, TJFLAG_FASTDCT);
                     
 	            	if (success == 0) {
 	            		// Enviar os dados aqui
@@ -233,6 +233,10 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     }
     if (Client::GetSocketOpen()) {
     	if (Core::GetClientHasNewFrame()) {
+    		if (Client::RecvData.width != screenTexture->w || Client::RecvData.height != screenTexture->h) {
+    			SDL_free(screenTexture);
+    			screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, outdupldesc.ModeDesc.Width, outdupldesc.ModeDesc.Height);
+    		}
     		SDL_UpdateTexture(screenTexture, nullptr, Client::pixelBuffer.data(), Client::RecvData.width * 4);
     		Core::SetClientHasNewFrame(false);
     	}
