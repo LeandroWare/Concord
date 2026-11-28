@@ -235,7 +235,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     	if (Core::GetClientHasNewFrame()) {
     		if (Client::RecvData.width != screenTexture->w || Client::RecvData.height != screenTexture->h) {
     			SDL_free(screenTexture);
-    			screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, outdupldesc.ModeDesc.Width, outdupldesc.ModeDesc.Height);
+    			screenTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, Client::RecvData.width, Client::RecvData.height);
     		}
     		SDL_UpdateTexture(screenTexture, nullptr, Client::pixelBuffer.data(), Client::RecvData.width * 4);
     		Core::SetClientHasNewFrame(false);
