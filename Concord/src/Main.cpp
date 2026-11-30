@@ -47,10 +47,36 @@ int currentFrameId = -1;
 int quality = 20;
 int scale = 2;
 int outputIndex = 0;
+int porta = 27015;
+
+int frameInterval = 33;
+Uint64 lastSendTime = 0;
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 {
+	for (int i = 1; i < argc; i++) {
+		std::string arg = argv[i];
+		if (arg == "--ip" && i + 1 < argc) Host::hostIp = argv[++i];
+		else if (arg == "--port" && i + 1 < argc) porta = std::atoi(argv[++i]);
+		else if (arg == "--interval" && i + 1 < argc) {
+			int val = std::atoi(argv[++i]);
+			frameInterval = (val > 0) ? val : 1;
+		}
+		else if (arg == "--quality" && i + 1 < argc) {
+			int val = std::atoi(argv[++i]);
+			quality = (val < 1) ? 1 : (val > 100 ? 100 : val);
+		}
+		else if (arg == "--scale" && i + 1 < argc) {
+			int val = std::atoi(argv[++i]);
+			scale = (val > 1) ? val : 2;
+		}
+		else if (arg == "--screen" && i + 1 < argc) {
+			int val = std::atoi(argv[++i]);
+			outputIndex = (val >= 0) ? val : 0;
+		}
+	}
+
     // Teste do log
     Concord::Log::Init();
     CD_CORE_INFO("CONCORD INITIALIZED");
@@ -138,10 +164,27 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 }
 // BUG TODO : ARRUMAR PRA TROCAR DE VOLTA PRO MONITOR 1
 void UpdateScreen() {
-	outdupldesc = {};
-	idxgiAdapter->EnumOutputs(outputIndex, &idxgiOutput);
-	idxgiOutput->QueryInterface(&idxgiOutput1);
-	idxgiOutput1->DuplicateOutput(d3d11Device, &dxgiOutputDuplication);
+    IDXGIOutput* newOutput;
+	HRESULT hr = idxgiAdapter->EnumOutputs(outputIndex, &newOutput);
+    if (FAILED(hr)) {
+        outputIndex--;
+        return;
+    }
+    outdupldesc = {};
+	
+    dxgiOutputDuplication->Release();
+    idxgiOutput1->Release();
+    idxgiOutput->Release();
+    stagingTexture->Release();
+
+    idxgiOutput = newOutput;
+    idxgiOutput->QueryInterface(&idxgiOutput1);
+	hr = idxgiOutput1->DuplicateOutput(d3d11Device, &dxgiOutputDuplication);
+    if (FAILED(hr)) {
+        outputIndex--;
+        UpdateScreen();
+        return;
+    }
 	dxgiOutputDuplication->GetDesc(&outdupldesc);
 
 	D3D11_TEXTURE2D_DESC text2dDesc = {};
@@ -192,9 +235,14 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
 
+
+
     // Tela principal do imgui
     ImGui::Begin("Concord Panel");
     ImGui::SeparatorText("Welcome to CONCORD!!!!");
+    
+    ImGui::InputInt("Porta", &porta);
+
     ImGui::SeparatorText("HOST");
 	
     char textBuf[256];
@@ -210,11 +258,19 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 			scale = 2;
 		}
 	}
+	if (ImGui::InputInt("Intervalo (ms)", &frameInterval)) {
+		if (frameInterval <= 1) {
+			frameInterval = 1;
+		}
+	}
+
 	if (ImGui::InputInt("Screen index", &outputIndex)) {
 		if (outputIndex < 0) {
 			outputIndex = 0;
-		}
-		UpdateScreen();
+        }
+        else {
+    		UpdateScreen();
+        }
 	}
 
     if (ImGui::Button("START TRANSMISSION")) {
@@ -224,59 +280,63 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     }
     if (Host::GetSocketOpen()) {
         //Host::SendPackage(27015); // host transmite nessa porta
-
-        ID3D11Texture2D* desktopTexture;
-        IDXGIResource* dxgiResource = nullptr;
-        DXGI_OUTDUPL_FRAME_INFO frameInfo = {};
-        HRESULT hr = dxgiOutputDuplication->AcquireNextFrame(0, &frameInfo, &dxgiResource);
-        if (SUCCEEDED(hr)) {
-    		hr = dxgiResource->QueryInterface(&desktopTexture);
-	        if (SUCCEEDED(hr)) {
-	            deviceContext->CopyResource(stagingTexture, desktopTexture);
-	            desktopTexture->Release();
-	            dxgiResource->Release();
-	            dxgiOutputDuplication->ReleaseFrame();
-	            D3D11_MAPPED_SUBRESOURCE mappedResource = {};
-	            hr = deviceContext->Map(stagingTexture, 0, D3D11_MAP_READ, 0, &mappedResource);
+        Uint64 nowMs = SDL_GetTicks();
+        if (nowMs - lastSendTime >= (Uint64)frameInterval) {
+            ID3D11Texture2D* desktopTexture;
+            IDXGIResource* dxgiResource = nullptr;
+            DXGI_OUTDUPL_FRAME_INFO frameInfo = {};
+            HRESULT hr = dxgiOutputDuplication->AcquireNextFrame(0, &frameInfo, &dxgiResource);
+            if (SUCCEEDED(hr)) {
+                lastSendTime = nowMs;
+    		    hr = dxgiResource->QueryInterface(&desktopTexture);
 	            if (SUCCEEDED(hr)) {
+	                deviceContext->CopyResource(stagingTexture, desktopTexture);
+	                desktopTexture->Release();
+	                dxgiResource->Release();
+	                dxgiOutputDuplication->ReleaseFrame();
+	                D3D11_MAPPED_SUBRESOURCE mappedResource = {};
+	                hr = deviceContext->Map(stagingTexture, 0, D3D11_MAP_READ, 0, &mappedResource);
+	                if (SUCCEEDED(hr)) {
 	            	
-	            	const int dstW = outdupldesc.ModeDesc.Width / scale;
-	            	const int dstH = outdupldesc.ModeDesc.Height / scale;
+	            	    const int dstW = outdupldesc.ModeDesc.Width / scale;
+	            	    const int dstH = outdupldesc.ModeDesc.Height / scale;
 	            	
-	            	static std::vector<uint32_t> downscaleBuf;
-	            	downscaleBuf.resize(static_cast<size_t>(dstW) * dstH);
+	            	    static std::vector<uint32_t> downscaleBuf;
+	            	    downscaleBuf.resize(static_cast<size_t>(dstW) * dstH);
 	            	
 
-	            	const unsigned char* srcBytes = static_cast<const unsigned char*>(mappedResource.pData);
-	            	for (int y = 0; y < dstH; y++) {
-	            		const uint32_t* srcRow = reinterpret_cast<const uint32_t*>(srcBytes + (y * scale) * mappedResource.RowPitch);
-	            		uint32_t* dstRow = downscaleBuf.data() + y * dstW;
-	            		for (int x = 0; x < dstW; x++) {
-	            			dstRow[x] = srcRow[x * scale];
-	            		}
-	            	}
+	            	    const unsigned char* srcBytes = static_cast<const unsigned char*>(mappedResource.pData);
+	            	    for (int y = 0; y < dstH; y++) {
+	            		    const uint32_t* srcRow = reinterpret_cast<const uint32_t*>(srcBytes + (y * scale) * mappedResource.RowPitch);
+	            		    uint32_t* dstRow = downscaleBuf.data() + y * dstW;
+	            		    for (int x = 0; x < dstW; x++) {
+	            			    dstRow[x] = srcRow[x * scale];
+	            		    }
+	            	    }
 	            	
-		            // usar mappedResource.pData aqui
-                    SDL_UpdateTexture(screenTexture, nullptr, mappedResource.pData, mappedResource.RowPitch);
+		                // usar mappedResource.pData aqui
+                        SDL_UpdateTexture(screenTexture, nullptr, mappedResource.pData, mappedResource.RowPitch);
 
-                    // Comprimir e mandar
-                    unsigned char* jpegBuf = nullptr;
-                    unsigned long jpegSize = 0;
-                    int success = tjCompress2(TURBOHandle, reinterpret_cast<const unsigned char*>(downscaleBuf.data()), dstW, dstW * 4, dstH, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, quality, TJFLAG_FASTDCT);
+                        // Comprimir e mandar
+                        unsigned char* jpegBuf = nullptr;
+                        unsigned long jpegSize = 0;
+                        int success = tjCompress2(TURBOHandle, reinterpret_cast<const unsigned char*>(downscaleBuf.data()), dstW, dstW * 4, dstH, TJPF_BGRA, &jpegBuf, &jpegSize, TJSAMP_420, quality, TJFLAG_FASTDCT);
                     
-	            	if (success == 0) {
-	            		// Enviar os dados aqui
-	                    Host::SendPackage(27015, jpegBuf, jpegSize, dstW, dstH);
-                        //CD_HOST_INFO("TAMANHO EM KB: " + std::to_string(jpegSize / 1024));
-                    }else {
-                        CD_HOST_ERROR("ERRO COM O JPEG: " + std::string(tjGetErrorStr()));
-                    }
+	            	    if (success == 0) {
+	            		    // Enviar os dados aqui
+	                        Host::SendPackage(porta, jpegBuf, jpegSize, dstW, dstH);
+                            //CD_HOST_INFO("TAMANHO EM KB: " + std::to_string(jpegSize / 1024));
+                        }else {
+                            CD_HOST_ERROR("ERRO COM O JPEG: " + std::string(tjGetErrorStr()));
+                        }
 
-	            	tjFree(jpegBuf);
+	            	    tjFree(jpegBuf);
+	                }
+        		    deviceContext->Unmap(stagingTexture, 0);
 	            }
-        		deviceContext->Unmap(stagingTexture, 0);
-	        }
+            }
         }
+
 
 	    if (ImGui::Button("STOP TRANSMISSION")) {
 			CD_HOST_TRACE("FINALIZANDO TRANSMISSÃO...");
@@ -289,7 +349,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
     if (ImGui::Button("WATCH TRANSMISSION")) {
         CD_CLIENT_INFO("PEGANDO TRANSMISSÃO...");
         //Client::StartSocket(27016);
-        Client::StartSocket(27015);
+        Client::StartSocket(porta);
     }
     if (Client::GetSocketOpen()) {
     	if (Core::GetClientHasNewFrame()) {
