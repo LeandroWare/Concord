@@ -13,6 +13,7 @@ public:
 	static Datagram TryGetPackage();
 
 	static inline bool GetSocketOpen() { return socketOpen; }
+	static void SetVolume(float volume);
 
 private:
 	static void AsyncGetData();

@@ -12,6 +12,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
+#include <imgui_internal.h>
 
 #include <turbojpeg.h>
 
@@ -58,6 +59,35 @@ std::vector<AudioAppInfo> audioApps;
 int selectedAudioAppIdx = -1;
 bool audioIncludeOnly = false;
 bool enableAudio = true;
+float clientVolume = 1.0f;
+
+static void RegisterConcordIniHandler() {
+	ImGuiSettingsHandler handler;
+	handler.TypeName = "Concord";
+	handler.TypeHash = ImHashStr("Concord");
+	handler.ReadOpenFn = [](ImGuiContext*, ImGuiSettingsHandler*, const char* name) -> void* {
+		return (strcmp(name, "Settings") == 0) ? (void*)1 : nullptr;
+		};
+	handler.ReadLineFn = [](ImGuiContext*, ImGuiSettingsHandler*, void*, const char* line) {
+		int valInt = 0;
+		float valFloat = 0.0f;
+		if (sscanf_s(line, "Quality=%d", &valInt) == 1)       quality = (valInt < 1) ? 1 : (valInt > 100 ? 100 : valInt);
+		else if (sscanf_s(line, "Scale=%d", &valInt) == 1)    scale = (valInt < 1) ? 1 : valInt;
+		else if (sscanf_s(line, "Interval=%d", &valInt) == 1) frameInterval = (valInt < 1) ? 1 : valInt;
+		else if (sscanf_s(line, "Volume=%f", &valFloat) == 1) {
+			clientVolume = (valFloat < 0.0f) ? 0.0f : (valFloat > 2.0f ? 2.0f : valFloat);
+			Client::SetVolume(clientVolume);
+		}
+		};
+	handler.WriteAllFn = [](ImGuiContext*, ImGuiSettingsHandler* h, ImGuiTextBuffer* buf) {
+		buf->appendf("[%s][Settings]\n", h->TypeName);
+		buf->appendf("Quality=%d\n", quality);
+		buf->appendf("Scale=%d\n", scale);
+		buf->appendf("Interval=%d\n", frameInterval);
+		buf->appendf("Volume=%.2f\n\n", clientVolume);
+		};
+	ImGui::AddSettingsHandler(&handler);
+}
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
@@ -115,6 +145,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
+	
+    RegisterConcordIniHandler();
+	ImGui::LoadIniSettingsFromDisk(io.IniFilename);
 
     // Setup Dear ImGui style
     ImGuiStyle& style = ImGui::GetStyle();
@@ -412,6 +445,9 @@ SDL_AppResult SDL_AppIterate(void* appstate)
             Client::CloseSocket();
 	    }
     }
+	if (ImGui::SliderFloat("Volume", &clientVolume, 0.0f, 2.0f, "%.2fx")) {
+		Client::SetVolume(clientVolume);
+	}
 	
 	ImGui::SeparatorText("Info.");
 	ImGui::Text("Frames Capturados: %d", Client::framesCapturados);
@@ -437,6 +473,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 /* This function runs once at shutdown. */
 void SDL_AppQuit(void* appstate, SDL_AppResult result)
 {
+    ImGui::SaveIniSettingsToDisk(ImGui::GetIO().IniFilename);
     AudioCapture::Stop();
     Client::CloseSocket();
     Host::CloseSocket();

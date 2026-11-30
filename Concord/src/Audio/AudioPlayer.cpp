@@ -31,6 +31,7 @@ bool AudioPlayer::Init() {
 		return false;
 	}
 
+	SDL_SetAudioStreamGain(m_stream, m_volume);
 	SDL_ResumeAudioStreamDevice(m_stream);
 	m_hasReceivedFirst = false;
 	m_lastSeq = 0;
@@ -79,5 +80,12 @@ void AudioPlayer::OnPacketReceived(const AudioDatagram& pkt) {
 	int samples = opus_decode(m_decoder, pkt.data, pkt.payloadSize, pcmOut, FRAME_SIZE, 0);
 	if (samples > 0) {
 		SDL_PutAudioStreamData(m_stream, pcmOut, samples * CHANNELS * sizeof(int16_t));
+	}
+}
+
+void AudioPlayer::SetVolume(float volume) {
+	m_volume = volume;
+	if (m_stream) {
+		SDL_SetAudioStreamGain(m_stream, m_volume);
 	}
 }

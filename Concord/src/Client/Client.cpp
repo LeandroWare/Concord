@@ -177,6 +177,10 @@ void Client::AsyncGetData() {
 	}
 }
 
+void Client::SetVolume(float volume) {
+	audioPlayer.SetVolume(volume);
+}
+
 void Client::AsyncGetAudioData() {
 	AudioDatagram pkt = {};
 	sockaddr_in senderAddr = {};
@@ -190,3 +194,5 @@ void Client::AsyncGetAudioData() {
 		}
 	}
 }
+
+
