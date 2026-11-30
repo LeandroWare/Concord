@@ -18,6 +18,7 @@
 #include "Core/Core.h"
 #include "Host/Host.h"
 #include "Client/Client.h"
+#include "Audio/AudioCapture.h"
 
 #include "Utils/Log.h"
 
@@ -52,6 +53,12 @@ int porta = 27015;
 int frameInterval = 33;
 Uint64 lastSendTime = 0;
 
+//audio
+std::vector<AudioAppInfo> audioApps;
+int selectedAudioAppIdx = -1;
+bool audioIncludeOnly = false;
+bool enableAudio = true;
+
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 {
@@ -83,7 +90,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
 
     SDL_SetAppMetadata("Example Renderer Clear", "1.0", "com.example.renderer-clear");
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
@@ -273,10 +280,49 @@ SDL_AppResult SDL_AppIterate(void* appstate)
         }
 	}
 
+	ImGui::Checkbox("Transmitir Audio", &enableAudio);
+	if (enableAudio) {
+		if (ImGui::Button("Atualizar Lista")) {
+			audioApps = AudioCapture::GetActiveAudioApps();
+			selectedAudioAppIdx = -1;
+		}
+
+		const char* preview = (selectedAudioAppIdx >= 0 && selectedAudioAppIdx < (int)audioApps.size())
+			? audioApps[selectedAudioAppIdx].name.c_str()
+			: "Desktop";
+
+		if (ImGui::BeginCombo("App", preview)) {
+			if (ImGui::Selectable("Desktop", selectedAudioAppIdx == -1)) {
+				selectedAudioAppIdx = -1;
+			}
+			for (int i = 0; i < (int)audioApps.size(); i++) {
+				std::string label = audioApps[i].name + " (" + std::to_string(audioApps[i].pid) + ")";
+				if (ImGui::Selectable(label.c_str(), selectedAudioAppIdx == i)) {
+					selectedAudioAppIdx = i;
+				}
+			}
+			ImGui::EndCombo();
+		}
+
+		if (selectedAudioAppIdx >= 0) {
+			ImGui::Checkbox("Capturar apenas este app", &audioIncludeOnly);
+		}
+	}
+
     if (ImGui::Button("START TRANSMISSION")) {
         CD_HOST_TRACE("INICIALIZANDO TRANSMISSÃO...");
         Host::StartSocket();
-        //Client::StartSocket(27016); // host escuta por novos ouvintes nessa porta
+
+		if (enableAudio) {
+			uint32_t pid = (selectedAudioAppIdx >= 0 && selectedAudioAppIdx < (int)audioApps.size())
+				? audioApps[selectedAudioAppIdx].pid
+				: 0;
+			bool modeInclude = (pid != 0) ? audioIncludeOnly : false;
+
+			AudioCapture::Start(pid, modeInclude, [](const uint8_t* data, uint16_t size) {
+				Host::SendAudioPackage(static_cast<unsigned short>(porta + 1), data, size);
+				});
+		}
     }
     if (Host::GetSocketOpen()) {
         //Host::SendPackage(27015); // host transmite nessa porta
@@ -340,6 +386,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 
 	    if (ImGui::Button("STOP TRANSMISSION")) {
 			CD_HOST_TRACE("FINALIZANDO TRANSMISSÃO...");
+            AudioCapture::Stop();
             Host::CloseSocket();
 	    }
     }
@@ -390,6 +437,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 /* This function runs once at shutdown. */
 void SDL_AppQuit(void* appstate, SDL_AppResult result)
 {
+    AudioCapture::Stop();
     Client::CloseSocket();
     Host::CloseSocket();
     /* SDL will clean up the window/renderer for us. */

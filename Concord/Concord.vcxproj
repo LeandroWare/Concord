@@ -158,6 +158,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\Audio\AudioCapture.cpp" />
+    <ClCompile Include="src\Audio\AudioPlayer.cpp" />
     <ClCompile Include="src\Client\Client.cpp" />
     <ClCompile Include="src\Core\Core.cpp" />
     <ClCompile Include="src\Host\Host.cpp" />
@@ -165,6 +167,8 @@
     <ClCompile Include="src\Utils\Log.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\Audio\AudioCapture.h" />
+    <ClInclude Include="src\Audio\AudioPlayer.h" />
     <ClInclude Include="src\Client\Client.h" />
     <ClInclude Include="src\Core\Core.h" />
     <ClInclude Include="src\Host\Host.h" />

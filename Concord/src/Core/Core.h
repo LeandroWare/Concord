@@ -12,6 +12,12 @@ struct Datagram {
 	int totalChunks = 0;
 };
 
+struct AudioDatagram {
+	uint32_t seqNumber = 0;
+	uint16_t payloadSize = 0;
+	uint8_t data[512]; // 20ms de Opus ~160-320 bytes
+};
+
 class Core {
 public:
 	Core() = default;

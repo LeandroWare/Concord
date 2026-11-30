@@ -4,6 +4,7 @@
 #include <thread>
 #include <turbojpeg.h>
 #include <vector>
+#include "../Audio/AudioPlayer.h"
 
 class Client {
 public:
@@ -34,4 +35,10 @@ public:
 	//info
 	static int framesCapturados;
 	static int framesPerdidos;
+
+	//audio
+	static SOCKET audioSocket;
+	static std::thread tAudio;
+	static AudioPlayer audioPlayer;
+	static void AsyncGetAudioData();
 };

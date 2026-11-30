@@ -21,6 +21,10 @@ int Client::receivedChunks = 0;
 int Client::framesCapturados = 0;
 int Client::framesPerdidos = 0;
 
+SOCKET Client::audioSocket = INVALID_SOCKET;
+std::thread Client::tAudio;
+AudioPlayer Client::audioPlayer;
+
 void Client::StartSocket(unsigned short port) {
 	if (socketOpen) { return; }
 
@@ -57,20 +61,36 @@ void Client::StartSocket(unsigned short port) {
 	
 	// TODO : DELETAR A THREAD QUANDO PARAR DE ASSISTIR OU SLA FECHAR O PROGRAMA
 	t1 = std::thread(AsyncGetData);
+
+	audioSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	setsockopt(audioSocket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
+
+	sockaddr_in audioAddr = {};
+	audioAddr.sin_family = AF_INET;
+	audioAddr.sin_port = htons(port + 1); // áudio sempre em porta + 1
+	audioAddr.sin_addr.s_addr = htonl(INADDR_ANY);
+	bind(audioSocket, (SOCKADDR*)&audioAddr, sizeof(audioAddr));
+
+	setsockopt(audioSocket, IPPROTO_IP, IP_ADD_MEMBERSHIP, (const char*)&mreq, sizeof(mreq));
+
+	audioPlayer.Init();
+	tAudio = std::thread(AsyncGetAudioData);
 }
 
 void Client::CloseSocket() {
 	if (!socketOpen) { return; }
-	
 	socketOpen = false;
-	closesocket(clientSocket);
-	clientSocket = INVALID_SOCKET;
-	if (t1.joinable()) {
-		t1.join();
-	}
 
+	closesocket(clientSocket);
+	closesocket(audioSocket);
+	clientSocket = INVALID_SOCKET;
+	audioSocket = INVALID_SOCKET;
+
+	if (t1.joinable()) t1.join();
+	if (tAudio.joinable()) tAudio.join();
+
+	audioPlayer.Shutdown();
 	WSACleanup();
-	tjDestroy(decompressHandle);
 }
 
 Datagram Client::TryGetPackage() {
@@ -153,6 +173,20 @@ void Client::AsyncGetData() {
 				frameBuffer.clear();
 				receivedChunks = 0;
 			}
+		}
+	}
+}
+
+void Client::AsyncGetAudioData() {
+	AudioDatagram pkt = {};
+	sockaddr_in senderAddr = {};
+	int senderSize = sizeof(senderAddr);
+
+	while (socketOpen) {
+		int received = recvfrom(audioSocket, reinterpret_cast<char*>(&pkt), sizeof(AudioDatagram), 0, (SOCKADDR*)&senderAddr, &senderSize);
+		if (!socketOpen) break;
+		if (received == sizeof(AudioDatagram)) {
+			audioPlayer.OnPacketReceived(pkt);
 		}
 	}
 }

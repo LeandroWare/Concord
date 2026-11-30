@@ -9,6 +9,11 @@ public:
 
 	static inline bool GetSocketOpen() { return socketOpen; }
 
+	// audio
+	static void SendAudioPackage(unsigned short audioPort, const uint8_t* opusData, uint16_t size);
+	static SOCKET audioSocket;
+	static uint32_t audioSeqNumber;
+
 public:
 	static SOCKET hostSocket;
 	static WSADATA wsaData;

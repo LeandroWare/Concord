@@ -11,6 +11,9 @@ bool Host::socketOpen = false;
 uint32_t Host::frameId = 0;
 std::string Host::hostIp = "192.168.1.1";
 
+SOCKET Host::audioSocket = INVALID_SOCKET;
+uint32_t Host::audioSeqNumber = 0;
+
 void Host::StartSocket() {
 	if (socketOpen) { return; }
 	
@@ -31,12 +34,20 @@ void Host::StartSocket() {
 	
 	CD_HOST_INFO("SOCKET FUNCTION SUCCEEDED!!");
 	
+	// audio
+	audioSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	setsockopt(audioSocket, IPPROTO_IP, IP_MULTICAST_TTL, (const char*)&ttl, sizeof(ttl));
+	setsockopt(audioSocket, IPPROTO_IP, IP_MULTICAST_IF, (const char*)&addr, sizeof(addr));
+	audioSeqNumber = 0;
+
 	socketOpen = true;
 }
 
 void Host::CloseSocket() {
 	if (!socketOpen) { return; }
 	closesocket(hostSocket);
+	closesocket(audioSocket);
+	audioSocket = INVALID_SOCKET;
 	WSACleanup();
 
 	socketOpen = false;
@@ -82,4 +93,20 @@ void Host::SendPackage(unsigned short port, unsigned char* jpegBuf, unsigned lon
 		//CD_HOST_INFO("sendto SUCCESS!!");
 	}
 	frameId++;
+}
+
+void Host::SendAudioPackage(unsigned short audioPort, const uint8_t* opusData, uint16_t size) {
+	if (!socketOpen || audioSocket == INVALID_SOCKET || size > sizeof(AudioDatagram::data)) return;
+
+	AudioDatagram pkt = {};
+	pkt.seqNumber = audioSeqNumber++;
+	pkt.payloadSize = size;
+	memcpy(pkt.data, opusData, size);
+
+	sockaddr_in destAddr = {};
+	destAddr.sin_family = AF_INET;
+	destAddr.sin_port = htons(audioPort);
+	inet_pton(AF_INET, "239.255.42.10", &destAddr.sin_addr);
+
+	sendto(audioSocket, reinterpret_cast<const char*>(&pkt), sizeof(AudioDatagram), 0, (SOCKADDR*)&destAddr, sizeof(destAddr));
 }
