@@ -54,13 +54,6 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[])
     // Teste do log
     Concord::Log::Init();
     CD_CORE_INFO("CONCORD INITIALIZED");
-    // Teste do host client e core na inicizliacao:
-    CD_HOST_ERROR("HOST TEST...");
-	Host::HostFunction();
-    CD_CLIENT_WARN("CLIENT TEST...");
-    Client::ClientFunction();
-    CD_CORE_TRACE("CORE TEST...");
-    Core::CoreFunction();
 
     SDL_SetAppMetadata("Example Renderer Clear", "1.0", "com.example.renderer-clear");
 
@@ -213,8 +206,8 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 	ImGui::InputInt("Quality", &quality);
 	std::string downscaleText = "Downscale (" + std::to_string(outdupldesc.ModeDesc.Height/scale) + "p)";
 	if (ImGui::InputInt(downscaleText.c_str(), &scale)) {
-		if (scale <= 0) {
-			scale = 1;
+		if (scale <= 1) {
+			scale = 2;
 		}
 	}
 	if (ImGui::InputInt("Screen index", &outputIndex)) {
@@ -337,5 +330,7 @@ SDL_AppResult SDL_AppIterate(void* appstate)
 /* This function runs once at shutdown. */
 void SDL_AppQuit(void* appstate, SDL_AppResult result)
 {
+    Client::CloseSocket();
+    Host::CloseSocket();
     /* SDL will clean up the window/renderer for us. */
 }

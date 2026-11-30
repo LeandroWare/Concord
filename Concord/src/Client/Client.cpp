@@ -9,7 +9,7 @@
 SOCKET Client::clientSocket = INVALID_SOCKET;
 WSAData Client::wsaData = { 0 };
 sockaddr_in Client::RecvAddr;
-bool Client::socketOpen = false;
+std::atomic<bool> Client::socketOpen = false;
 std::thread Client::t1;
 
 int Client::currentFrameId;
@@ -21,10 +21,6 @@ int Client::receivedChunks = 0;
 int Client::framesCapturados = 0;
 int Client::framesPerdidos = 0;
 
-void Client::ClientFunction() {
-	std::cout << "Client Function Called!" << std::endl;
-}
-
 void Client::StartSocket(unsigned short port) {
 	if (socketOpen) { return; }
 
@@ -35,7 +31,7 @@ void Client::StartSocket(unsigned short port) {
 	// create socket
 	clientSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 	if (clientSocket == INVALID_SOCKET) { std::cerr << "Socket function failed!" << std::endl; return; }
-	std::cout << "SOCKET FUNCTION SUCCEEDED!!" << std::endl;
+	CD_CLIENT_INFO("SOCKET FUNCTION SUCCEEDED!!");
 
 	BOOL reuse = true;
 	setsockopt(clientSocket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
@@ -65,10 +61,16 @@ void Client::StartSocket(unsigned short port) {
 
 void Client::CloseSocket() {
 	if (!socketOpen) { return; }
-	closesocket(clientSocket);
-	WSACleanup();
-
+	
 	socketOpen = false;
+	closesocket(clientSocket);
+	clientSocket = INVALID_SOCKET;
+	if (t1.joinable()) {
+		t1.join();
+	}
+
+	WSACleanup();
+	tjDestroy(decompressHandle);
 }
 
 Datagram Client::TryGetPackage() {
@@ -81,21 +83,22 @@ Datagram Client::TryGetPackage() {
 
 	//CD_HOST_TRACE("Recebendo datagrama...");
 	int iResult = recvfrom(clientSocket, RecvBuf, BufLen, 0, (SOCKADDR*)&SenderAddr, &SenderAddrSize);
-	
+
 	memcpy(&RecvData, &RecvBuf, sizeof(RecvBuf));
 	
 	if (iResult == SOCKET_ERROR) {
-		CD_HOST_ERROR("recvfrom Failed with error: " + std::to_string(WSAGetLastError()));
+		CD_CLIENT_ERROR("recvfrom Failed with error: " + std::to_string(WSAGetLastError()));
 	}
 	
 	return RecvData;
-	CD_HOST_INFO("recvfrom SUCCESS!!");
+	CD_CLIENT_INFO("recvfrom SUCCESS!!");
 
 }
 
 void Client::AsyncGetData() {
-	while (1) {
+	while (socketOpen) {
 		Datagram rawData = Client::TryGetPackage();
+		if (!socketOpen) { return; }
 		//CD_CLIENT_INFO("RECIEVED DATA: " + std::to_string(RecvData.jpegsize) + " | FRAME ID: " + std::to_string(RecvData.frameId) + " CURRENT: " + std::to_string(currentFrameId));
 		if (rawData.frameId == currentFrameId  || rawData.frameId > currentFrameId) {
 			if (rawData.frameId > currentFrameId) {
@@ -135,13 +138,13 @@ void Client::AsyncGetData() {
 						Core::SetClientHasNewFrame(true);
 						framesCapturados++;
 					}else {
-						CD_CORE_ERROR("ERROR DECOMPRESS 2: " + std::string(tjGetErrorStr2(decompressHandle)));
+						CD_CLIENT_ERROR("ERROR DECOMPRESS 2: " + std::string(tjGetErrorStr2(decompressHandle)));
 						//Client::CloseSocket();
 						frameBuffer.clear();
 						receivedChunks = 0;
 					}
 				}else {
-					CD_CORE_ERROR("ERROR DECOMPRESS HEADER 3: " + std::string(tjGetErrorStr2(decompressHandle)));
+					CD_CLIENT_ERROR("ERROR DECOMPRESS HEADER 3: " + std::string(tjGetErrorStr2(decompressHandle)));
 					//Client::CloseSocket();
 					frameBuffer.clear();
 					receivedChunks = 0;

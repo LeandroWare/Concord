@@ -18,7 +18,6 @@ public:
 
 	~Core() = default;
 
-	static void CoreFunction();
 	static inline void SetClientHasNewFrame(bool has) { clientHasNewFrame = has; }
 	static inline bool GetClientHasNewFrame() { return clientHasNewFrame; };
 	

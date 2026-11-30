@@ -7,7 +7,6 @@
 
 class Client {
 public:
-	static void ClientFunction();
 	static void StartSocket(unsigned short port);
 	static void CloseSocket();
 	static Datagram TryGetPackage();
@@ -21,7 +20,7 @@ public:
 	static SOCKET clientSocket;
 	static WSADATA wsaData;
 	static sockaddr_in RecvAddr;
-	static bool socketOpen;
+	static std::atomic<bool> socketOpen;
 	static std::thread t1;
 	
 	// da leitura da thread

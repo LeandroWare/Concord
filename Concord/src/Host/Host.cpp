@@ -11,10 +11,6 @@ bool Host::socketOpen = false;
 uint32_t Host::frameId = 0;
 std::string Host::hostIp = "192.168.1.1";
 
-void Host::HostFunction() {
-	std::cout << "Host Function Called!" << std::endl;
-}
-
 void Host::StartSocket() {
 	if (socketOpen) { return; }
 	
